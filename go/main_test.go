@@ -1097,3 +1097,83 @@ func TestRecordedAnswersOnlyAgainstALocalServer(t *testing.T) {
 		t.Errorf("a live server must end the program with %q", c.LocalServer.Error)
 	}
 }
+
+// E-cli-job-15: from verdifax-verify v0.46.0 on, a job
+// whose verdict needs a sign-off reads SIGN-OFF NOT SHOWN, exit 4, unless
+// --job is given the account's sign-off history. The printed job check
+// passes the history once the verdict has its sign-offs and, before, says
+// why it exits 4. The reasons are read from demo-parity.json, so the test
+// runs on a program that never printed them.
+func TestCaseE_CliJob15_JobCheckIsGivenTheSignOffHistory(t *testing.T) {
+	var c struct {
+		VerifyCommands struct {
+			JobID              string   `json:"job_id"`
+			JobWithoutSignoffs []string `json:"job_without_signoffs"`
+			JobWithSignoffs    []string `json:"job_with_signoffs"`
+		} `json:"verify_commands"`
+	}
+	readCases(t, "command-cases.json", &c)
+	constants := parityConstants(t)
+	pending, _ := constants["job_signoff_pending_reason"].(string)
+	history, _ := constants["job_history_reason"].(string)
+	if pending == "" || history == "" {
+		t.Fatal("demo-parity.json lacks the job reasons")
+	}
+	want := func(lines []string) string {
+		out := []string{}
+		for _, l := range lines {
+			l = strings.ReplaceAll(l, "JOB_SIGNOFF_PENDING_REASON", pending)
+			out = append(out, strings.ReplaceAll(l, "JOB_HISTORY_REASON", history))
+		}
+		return strings.Join(out, "\n")
+	}
+	printed := func() string {
+		r, w, pipeErr := os.Pipe()
+		if pipeErr != nil {
+			t.Fatal(pipeErr)
+		}
+		stdout := os.Stdout
+		os.Stdout = w
+		printVerifyCommands(c.VerifyCommands.JobID)
+		os.Stdout = stdout
+		_ = w.Close()
+		raw, readErr := io.ReadAll(r)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		kept := []string{}
+		for _, l := range strings.Split(string(raw), "\n") {
+			if strings.HasPrefix(l, "  verdifax-verify --job ") || l == "  "+pending || l == "  "+history {
+				kept = append(kept, l)
+			}
+		}
+		return strings.Join(kept, "\n")
+	}
+	here, wdErr := os.Getwd()
+	if wdErr != nil {
+		t.Fatal(wdErr)
+	}
+	if chErr := os.Chdir(t.TempDir()); chErr != nil {
+		t.Fatal(chErr)
+	}
+	defer func() { _ = os.Chdir(here) }()
+	if mkErr := os.MkdirAll(filepath.Join("records", c.VerifyCommands.JobID, "steps"), 0o755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	if got := printed(); got != want(c.VerifyCommands.JobWithoutSignoffs) {
+		t.Fatalf("without sign-offs:\n%s", got)
+	}
+	if writeErr := os.WriteFile(filepath.Join("records", c.VerifyCommands.JobID, "signoffs.json"), []byte("[]"), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if got := printed(); got != want(c.VerifyCommands.JobWithSignoffs) {
+		t.Fatalf("with sign-offs:\n%s", got)
+	}
+}
+
+func TestCaseE_CliJob15_JobReasonsMatchTheParityFile(t *testing.T) {
+	constants := parityConstants(t)
+	if constants["job_signoff_pending_reason"] != jobSignoffPendingReason || constants["job_history_reason"] != jobHistoryReason {
+		t.Fatal("the job reasons differ from demo-parity.json")
+	}
+}

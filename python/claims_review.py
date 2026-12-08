@@ -144,6 +144,11 @@ HISTORY_AGE_REASON = "(168h: a saved history is checked as of when it was fetche
 # Printed under the account-policy check of a verdict with no sign-off yet:
 # policy v4 requires one, so the verifier exits 4 until it is given.
 SIGNOFF_PENDING_REASON = "(exit 4, ANCHORED, SIGN-OFF NOT SHOWN, until a sign-off is given: the policy requires one on the verdict; run sign-off, then verify-commands again)"
+# The job check holds the verdict step to the same requirement
+# (E-cli-job-15): it is printed with the reason it exits 4 until the verdict
+# has its sign-offs, then with the account's sign-off history.
+JOB_SIGNOFF_PENDING_REASON = "(from verdifax-verify v0.46.0 on: exit 4, SIGN-OFF NOT SHOWN for the verdict step, until a sign-off is given; run sign-off, then verify-commands again)"
+JOB_HISTORY_REASON = "(exit 0 once an approval of the verdict is in force, 3 if the map is not complete (a deleted step, or no final step), 1 if a rejection is in force; giving --job the sign-off history works from verdifax-verify v0.46.0 on, and earlier releases refuse it)"
 FEED_AGE_REASON = "(168h: a saved feed is checked as of when it was fetched; raise the limit for an older copy, or run feed again to fetch it fresh)"
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -1008,7 +1013,7 @@ def cmd_delete_step(args: argparse.Namespace) -> None:
         fail("the feed holds no run.deleted event for %s of %s" % (args.step, args.job_id))
     replace_with_tombstone(folder, args.step, tombstone)
     print("step %s of %s deleted; its tombstone is %s" % (args.step, args.job_id, folder / "steps" / (args.step + DELETED_STEP_SUFFIX)))
-    print("verify: verdifax-verify --job %s" % (folder / "steps"))
+    print("verify: " + job_command(folder))
 
 
 def cmd_webhook_subscribe(args: argparse.Namespace) -> None:
@@ -1178,11 +1183,24 @@ def cmd_feed(_: argparse.Namespace) -> None:
 
 # ── verify commands ────────────────────────────────────────────────────────
 
+def job_command(folder: Path) -> str:
+    """The verdifax-verify --job command for a job's folder. Once the verdict
+    has its sign-offs, the account's sign-off history is passed, so the
+    verdict step is checked against them rather than read as SIGN-OFF NOT
+    SHOWN (E-cli-job-15)."""
+    command = "verdifax-verify --job %s" % (folder / "steps")
+    if (folder / TRACES_FOLDER).is_dir():
+        command += " --aivp-traces %s" % (folder / TRACES_FOLDER)
+    if (folder / "signoffs.json").exists():
+        command += " --signoff-history %s --signoff-head-max-age %s" % (folder / "signoff-history.json", SAVED_HEAD_MAX_AGE)
+    return command
+
+
 def print_verify_commands(job_id: str) -> None:
     folder = Path("records") / job_id
     print("verify with verdifax-verify %s or later:" % MIN_VERIFIER)
-    traces = " --aivp-traces %s" % (folder / TRACES_FOLDER) if (folder / TRACES_FOLDER).is_dir() else ""
-    print("  verdifax-verify --job %s%s" % (folder / "steps", traces))
+    print("  " + job_command(folder))
+    print("  " + (JOB_HISTORY_REASON if (folder / "signoffs.json").exists() else JOB_SIGNOFF_PENDING_REASON))
     if (folder / "signoffs.json").exists():
         print("  verdifax-verify --account-policy %s --signoff %s --signoff-history %s --signoff-head-max-age %s --approver-key approver.txt %s"
               % (REPO / "policy" / POLICY_FILE, folder / "signoffs.json", folder / "signoff-history.json", SAVED_HEAD_MAX_AGE,

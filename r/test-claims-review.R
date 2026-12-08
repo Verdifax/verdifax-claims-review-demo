@@ -339,3 +339,28 @@ unlink(vc_dir, recursive = TRUE)
 check(identical(SIGNOFF_PENDING_REASON, constants$signoff_pending_reason) &&
         identical(without, vc_want(vc$without_signoffs)) && identical(with_signoffs, vc_want(vc$with_signoffs)),
       "the account-policy check passes the sign-offs once given")
+
+# E-cli-job-15: from verdifax-verify v0.46.0 on, a job
+# whose verdict needs a sign-off reads SIGN-OFF NOT SHOWN, exit 4, unless
+# --job is given the account's sign-off history. The reasons come from
+# demo-parity.json, so the check runs on a program without them.
+job_pending <- constants$job_signoff_pending_reason
+job_history <- constants$job_history_reason
+job_want <- function(lines) vapply(lines, function(l) sub("JOB_HISTORY_REASON", job_history, sub("JOB_SIGNOFF_PENDING_REASON", job_pending, l, fixed = TRUE), fixed = TRUE), "", USE.NAMES = FALSE)
+job_printed <- function() {
+  out <- capture.output(print_verify_commands(vc$job_id))
+  out[startsWith(out, "  verdifax-verify --job ") | out == paste0("  ", job_pending) | out == paste0("  ", job_history)]
+}
+job_dir <- tempfile("claims-review-")
+dir.create(file.path(job_dir, "records", vc$job_id, "steps"), recursive = TRUE)
+old_wd <- setwd(job_dir)
+job_without <- job_printed()
+writeLines("[]", file.path("records", vc$job_id, "signoffs.json"))
+job_with <- job_printed()
+setwd(old_wd)
+unlink(job_dir, recursive = TRUE)
+check(!is.null(job_pending) && !is.null(job_history) &&
+        identical(job_without, job_want(vc$job_without_signoffs)) && identical(job_with, job_want(vc$job_with_signoffs)) &&
+        exists("JOB_SIGNOFF_PENDING_REASON") && identical(get0("JOB_SIGNOFF_PENDING_REASON"), job_pending) &&
+        identical(get0("JOB_HISTORY_REASON"), job_history),
+      "E-cli-job-15: the job check is given the sign-off history")

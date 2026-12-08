@@ -386,6 +386,38 @@ class Round62(unittest.TestCase):
                 (folder / "steps" / (step + cr.DELETED_STEP_SUFFIX)).write_text("{}", encoding="utf-8")
             self.assertEqual(cr.publishable(folder, case["targets"]), case["want"])
 
+    def test_case_e_cli_job_15_job_check_is_given_the_signoff_history(self):
+        """E-cli-job-15: from verdifax-verify v0.46.0 on,
+        a job whose verdict needs a sign-off reads SIGN-OFF NOT SHOWN, exit 4,
+        unless --job is given the account's sign-off history. The reasons come
+        from demo-parity.json, so the test runs on a program without them."""
+        import contextlib
+        import io
+        import os
+        import tempfile
+        case = COMMANDS["verify_commands"]
+        pending = PARITY["constants"]["job_signoff_pending_reason"]
+        history = PARITY["constants"]["job_history_reason"]
+        def printed() -> list:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cr.print_verify_commands(case["job_id"])
+            return [l for l in out.getvalue().splitlines() if l.startswith("  verdifax-verify --job ") or l in ("  " + pending, "  " + history)]
+        def want(lines: list) -> list:
+            return [l.replace("JOB_SIGNOFF_PENDING_REASON", pending).replace("JOB_HISTORY_REASON", history) for l in lines]
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            try:
+                (pathlib.Path("records") / case["job_id"] / "steps").mkdir(parents=True)
+                self.assertEqual(printed(), want(case["job_without_signoffs"]))
+                (pathlib.Path("records") / case["job_id"] / "signoffs.json").write_text("[]", encoding="utf-8")
+                self.assertEqual(printed(), want(case["job_with_signoffs"]))
+            finally:
+                os.chdir(here)
+        self.assertEqual(getattr(cr, "JOB_SIGNOFF_PENDING_REASON", None), pending)
+        self.assertEqual(getattr(cr, "JOB_HISTORY_REASON", None), history)
+
     def test_the_account_policy_check_passes_the_signoffs_once_given(self):
         import contextlib
         import io

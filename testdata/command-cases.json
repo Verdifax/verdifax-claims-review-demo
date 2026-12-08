@@ -196,6 +196,15 @@
     "with_signoffs": [
       "  verdifax-verify --account-policy POLICY --signoff records/job-1/signoffs.json --signoff-history records/job-1/signoff-history.json --signoff-head-max-age 168h --approver-key approver.txt records/job-1/steps/verdict.json",
       "  verdifax-verify --signoff records/job-1/signoffs.json --signoff-history records/job-1/signoff-history.json --signoff-head-max-age 168h --approver-key approver.txt records/job-1/steps/verdict.json"
+    ],
+    "job_note": "E-cli-job-15: from verdifax-verify v0.46.0 on, a job whose verdict needs a sign-off reads SIGN-OFF NOT SHOWN, exit 4, unless --job is given the account's sign-off history; the job check passes it once the verdict has its sign-offs, and before, it is printed with the reason it exits 4.",
+    "job_without_signoffs": [
+      "  verdifax-verify --job records/job-1/steps",
+      "  JOB_SIGNOFF_PENDING_REASON"
+    ],
+    "job_with_signoffs": [
+      "  verdifax-verify --job records/job-1/steps --signoff-history records/job-1/signoff-history.json --signoff-head-max-age 168h",
+      "  JOB_HISTORY_REASON"
     ]
   },
   "registry_record": {

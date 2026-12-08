@@ -22,7 +22,7 @@ The same program is here in Python, Node, Go and R, built on the Verdifax SDK in
 6. **Publish.** The account's owner key makes the job's records public on random links, or withdraws them. Each decision is sealed by Verdifax as a run publication with its place in the feed, so an auditor sees who made what public and when.
 7. **Feed.** The refusals, the halts, the sign-offs, the publications, the deletions and every change to the account's keys, approvers and settings appear in the account's signal feed, as a GRC system would receive them; a webhook can receive each one as it happens. The response times and the board summary are counted from this feed alone, and `verdifax-verify` counts them again.
 
-Every record and its place in the job is anchored on the public log, and `verdifax-verify` checks it all offline. Records sealed under the demo's version 5 policy, with the declared data use and the agent's declared name and version, are read in full from v0.38.0, and a board summary from v0.39.0, whose counting rules it names. Records sealed under the demo's version 4 policy, with the agent name, the data checks and the verdict's sign-off requirement, are read in full from v0.35.0, the first release that reads the webhook changes in the account's feed, and records made on Verdifax's hardware-attested endpoint from v0.36.0, the first release that trusts that machine's log-signing key (key 4). Records sealed under the version 3 policy are read in full since v0.28.0, which hashes its review requirement and runs it again, and records sealed under the version 2 policy, before the claims step, verify since v0.27.0. The verify commands below use what the verifier has done since v0.34.0: it limits the age of a saved history's or feed's head statement, which the commands set explicitly, and reads a deleted step's tombstone in the step's place.
+Every record and its place in the job is anchored on the public log, and `verdifax-verify` checks it all offline. Records sealed under the demo's version 5 policy, with the declared data use and the agent's declared name and version, are read in full from v0.38.0, and a board summary from v0.39.0, whose counting rules it names. Records sealed under the demo's version 4 policy, with the agent name, the data checks and the verdict's sign-off requirement, are read in full from v0.35.0, the first release that reads the webhook changes in the account's feed, and records made on Verdifax's hardware-attested endpoint from v0.36.0, the first release that trusts that machine's log-signing key (key 4). Records sealed under the version 3 policy are read in full since v0.28.0, which hashes its review requirement and runs it again, and records sealed under the version 2 policy, before the claims step, verify since v0.27.0. The verify commands below use flags the verifier has had since v0.38.0 or before, apart from the job check's sign-off history, which it reads from v0.46.0 on. Since v0.34.0 it limits the age of a saved history's or feed's head statement, which the commands set explicitly, and reads a deleted step's tombstone in the step's place, in the v1 format; the v2 format, which the Verdifax API writes for a deleted job step, it reads from v0.46.0 on.
 
 ## Run it on your own drafts
 
@@ -55,7 +55,7 @@ CLAIMS_REVIEW_REPO=/path/to/verdifax-claims-review-demo /path/to/verdifax-claims
 
 ```bash
 # R 4.3 or later
-Rscript -e 'install.packages(c("remotes", "sodium")); remotes::install_github("Verdifax/verdifax-sdk-r@v1.18.0")'
+Rscript -e 'install.packages(c("remotes", "sodium")); remotes::install_github("Verdifax/verdifax-sdk-r@v1.19.1")'
 Rscript /path/to/verdifax-claims-review-demo/r/claims-review.R setup
 Rscript /path/to/verdifax-claims-review-demo/r/claims-review.R review draft.md
 ```
@@ -76,7 +76,7 @@ The commands and the files are the same in every language: a folder set up by on
 | `request-key-rotate` | Replaces the agent key's request key, approved by the key it replaces, and keeps the new one in `demo-keys.json`. |
 | `request-key-clear` | Clears the agent key's request key, approved by that key; the agent then sends unsigned requests. |
 | `key-revoke` | Revokes the agent key as the owner, when its work is done, and writes the account's keys to `account-keys.json`. The records it sealed stay as they were. |
-| `delete-step JOB_ID STEP` | Deletes one step's record as the owner, signed over the record's hash, and replaces `records/<job_id>/steps/STEP.json` with `STEP.deleted.json`, its tombstone from the feed; `verdifax-verify --job` then reads the job as complete except the deleted step. A public record must be withdrawn first. |
+| `delete-step JOB_ID STEP` | Deletes one step's record as the owner, signed over the record's hash, and replaces `records/<job_id>/steps/STEP.json` with `STEP.deleted.json`, its tombstone from the feed; the `verdifax-verify --job` command it prints then reads the job as complete except the deleted step (exit 3) once the verdict has its sign-offs, and, from verdifax-verify v0.46.0 on, as SIGN-OFF NOT SHOWN (exit 4) before. A public record must be withdrawn first. |
 | `webhook-subscribe URL` | Subscribes an `https://` address to every kind of event as the owner, and writes the subscription and its secret, shown once, to `webhook.json` with owner-only permissions. |
 | `webhook-list` | Writes the account's webhooks to `webhooks.json` and each one's delivery log to `webhook-deliveries.json`. |
 | `account-stop [--reason TEXT]` | The owner stops the account, signed with the owner's request key: every new run is refused with a sealed receipt until the owner lifts the stop. Only the reason's hash is sent. Writes `account-stop.json`. |
@@ -91,10 +91,10 @@ The commands and the files are the same in every language: a folder set up by on
 
 ## Check the results offline
 
-Install `verdifax-verify` from [github.com/Verdifax/verdifax-verify](https://github.com/Verdifax/verdifax-verify). It reads every part of these records, the account's feed and its board summaries from v0.39.0; records sealed under the version 3 policy are read in full since v0.28.0. The commands below use the flags it has had since v0.34.0, which limit the age of a saved history's or feed's head statement (24 hours unless the flag says otherwise), and since that release it reads a deleted step's tombstone. Then, in the folder the program used:
+Install `verdifax-verify` from [github.com/Verdifax/verdifax-verify](https://github.com/Verdifax/verdifax-verify). It reads every part of these records, the account's feed and its board summaries from v0.39.0; records sealed under the version 3 policy are read in full since v0.28.0. Apart from the job check's sign-off history (see below the commands), the commands below use flags it has had since v0.38.0 or before; the flags that limit the age of a saved history's or feed's head statement (24 hours unless the flag says otherwise) are in it since v0.34.0. It reads a deleted step's tombstone in the step's place since v0.34.0 in the v1 format (for the v2 format, see below the commands). The job check is given the job's sign-off history, so the verdict step is checked against its sign-offs: a job with every step sent whose verdict has an approval in force reads COMPLETE, exit 0, and without the history the job reads SIGN-OFF NOT SHOWN, exit 4, naming the verdict step. Then, in the folder the program used, once the verdict has its sign-offs:
 
 ```bash
-verdifax-verify --job records/<job_id>/steps --aivp-traces records/<job_id>/traces
+verdifax-verify --job records/<job_id>/steps --aivp-traces records/<job_id>/traces --signoff-history records/<job_id>/signoff-history.json --signoff-head-max-age 168h
 verdifax-verify --account-policy /path/to/verdifax-claims-review-demo/policy/claims-review-v5.json records/<job_id>/steps/verdict.json
 verdifax-verify --signoff records/<job_id>/signoffs.json --signoff-history records/<job_id>/signoff-history.json --signoff-head-max-age 168h --approver-key approver.txt records/<job_id>/steps/verdict.json
 # 168h: a saved history is checked as of when it was fetched; raise the limit for an older copy, or run sign-off again to fetch it fresh
@@ -105,6 +105,8 @@ verdifax-verify --signals signals.json --signals-policy /path/to/verdifax-claims
 verdifax-verify --signals response-times.json --response-times --feed-head-max-age 168h
 verdifax-verify --summary summary.json --summary-head summary-head.json --signals signals.json --feed-head-max-age 168h
 ```
+
+The job check's sign-off history, `--signoff-history` with `--job`, is read by verdifax-verify from v0.46.0 on; earlier releases refuse it, and their job check does not apply the sign-off requirement. A deleted step's tombstone in the v2 format, which the Verdifax API writes for a deleted job step, is read from v0.46.0 on as well; earlier releases refuse it.
 
 ## The sample drafts
 

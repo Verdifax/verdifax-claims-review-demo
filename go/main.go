@@ -148,7 +148,12 @@ const (
 	// verdict with no sign-off yet: policy v4 requires one, so the verifier
 	// exits 4 until it is given.
 	signoffPendingReason = "(exit 4, ANCHORED, SIGN-OFF NOT SHOWN, until a sign-off is given: the policy requires one on the verdict; run sign-off, then verify-commands again)"
-	feedAgeReason        = "(168h: a saved feed is checked as of when it was fetched; raise the limit for an older copy, or run feed again to fetch it fresh)"
+	// The job check holds the verdict step to the same requirement
+	// (E-cli-job-15): it is printed with the reason it exits 4 until the
+	// verdict has its sign-offs, then with the account's sign-off history.
+	jobSignoffPendingReason = "(from verdifax-verify v0.46.0 on: exit 4, SIGN-OFF NOT SHOWN for the verdict step, until a sign-off is given; run sign-off, then verify-commands again)"
+	jobHistoryReason        = "(exit 0 once an approval of the verdict is in force, 3 if the map is not complete (a deleted step, or no final step), 1 if a rejection is in force; giving --job the sign-off history works from verdifax-verify v0.46.0 on, and earlier releases refuse it)"
+	feedAgeReason           = "(168h: a saved feed is checked as of when it was fetched; raise the limit for an older copy, or run feed again to fetch it fresh)"
 )
 
 // The data checks every step declares in policy_context.data_quality, each
@@ -1503,14 +1508,30 @@ func cmdFeed(ctx context.Context) {
 
 // ── verify commands ────────────────────────────────────────────────────────
 
+// jobCommand is the verdifax-verify --job command for a job's folder. Once
+// the verdict has its sign-offs, the account's sign-off history is passed,
+// so the verdict step is checked against them rather than read as
+// SIGN-OFF NOT SHOWN (E-cli-job-15).
+func jobCommand(folder string) string {
+	command := "verdifax-verify --job " + filepath.Join(folder, "steps")
+	if info, statErr := os.Stat(filepath.Join(folder, tracesFolder)); statErr == nil && info.IsDir() {
+		command += " --aivp-traces " + filepath.Join(folder, tracesFolder)
+	}
+	if _, statErr := os.Stat(filepath.Join(folder, "signoffs.json")); statErr == nil {
+		command += " --signoff-history " + filepath.Join(folder, "signoff-history.json") + " --signoff-head-max-age " + savedHeadMaxAge
+	}
+	return command
+}
+
 func printVerifyCommands(jobID string) {
 	folder := filepath.Join("records", jobID)
 	fmt.Printf("verify with verdifax-verify %s or later:\n", minVerifier)
-	traces := ""
-	if info, statErr := os.Stat(filepath.Join(folder, tracesFolder)); statErr == nil && info.IsDir() {
-		traces = " --aivp-traces " + filepath.Join(folder, tracesFolder)
+	fmt.Println("  " + jobCommand(folder))
+	if _, statErr := os.Stat(filepath.Join(folder, "signoffs.json")); statErr == nil {
+		fmt.Println("  " + jobHistoryReason)
+	} else {
+		fmt.Println("  " + jobSignoffPendingReason)
 	}
-	fmt.Printf("  verdifax-verify --job %s%s\n", filepath.Join(folder, "steps"), traces)
 	if _, statErr := os.Stat(filepath.Join(folder, "signoffs.json")); statErr == nil {
 		fmt.Printf("  verdifax-verify --account-policy %s --signoff %s --signoff-history %s --signoff-head-max-age %s --approver-key approver.txt %s\n",
 			filepath.Join(repo, "policy", policyFile), filepath.Join(folder, "signoffs.json"), filepath.Join(folder, "signoff-history.json"), savedHeadMaxAge,
@@ -1695,7 +1716,7 @@ func cmdDeleteStep(ctx context.Context, jobID, step string) {
 	}
 	replaceWithTombstone(folder, step, tombstone)
 	fmt.Printf("step %s of %s deleted; its tombstone is %s\n", step, jobID, filepath.Join(folder, "steps", step+deletedStepSuffix))
-	fmt.Printf("verify: verdifax-verify --job %s\n", filepath.Join(folder, "steps"))
+	fmt.Println("verify: " + jobCommand(folder))
 }
 
 func cmdWebhookSubscribe(ctx context.Context, url string) {

@@ -134,6 +134,11 @@ const HISTORY_AGE_REASON = "(168h: a saved history is checked as of when it was 
 // Printed under the account-policy check of a verdict with no sign-off yet:
 // policy v4 requires one, so the verifier exits 4 until it is given.
 const SIGNOFF_PENDING_REASON = "(exit 4, ANCHORED, SIGN-OFF NOT SHOWN, until a sign-off is given: the policy requires one on the verdict; run sign-off, then verify-commands again)";
+// The job check holds the verdict step to the same requirement
+// (E-cli-job-15): it is printed with the reason it exits 4 until the verdict
+// has its sign-offs, then with the account's sign-off history.
+const JOB_SIGNOFF_PENDING_REASON = "(from verdifax-verify v0.46.0 on: exit 4, SIGN-OFF NOT SHOWN for the verdict step, until a sign-off is given; run sign-off, then verify-commands again)";
+const JOB_HISTORY_REASON = "(exit 0 once an approval of the verdict is in force, 3 if the map is not complete (a deleted step, or no final step), 1 if a rejection is in force; giving --job the sign-off history works from verdifax-verify v0.46.0 on, and earlier releases refuse it)";
 const FEED_AGE_REASON = "(168h: a saved feed is checked as of when it was fetched; raise the limit for an older copy, or run feed again to fetch it fresh)";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -963,7 +968,7 @@ async function cmdDeleteStep(jobId, step) {
   if (!tombstone) fail(`the feed holds no run.deleted event for ${step} of ${jobId}`);
   replaceWithTombstone(folder, step, tombstone);
   console.log(`step ${step} of ${jobId} deleted; its tombstone is ${join(folder, "steps", step + DELETED_STEP_SUFFIX)}`);
-  console.log(`verify: verdifax-verify --job ${join(folder, "steps")}`);
+  console.log(`verify: ${jobCommand(folder)}`);
 }
 
 async function cmdWebhookSubscribe(url) {
@@ -1124,11 +1129,24 @@ async function cmdFeed() {
 
 // ── verify commands ────────────────────────────────────────────────────────
 
+// jobCommand is the verdifax-verify --job command for a job's folder. Once
+// the verdict has its sign-offs, the account's sign-off history is passed,
+// so the verdict step is checked against them rather than read as
+// SIGN-OFF NOT SHOWN (E-cli-job-15).
+function jobCommand(folder) {
+  let command = `verdifax-verify --job ${join(folder, "steps")}`;
+  if (existsSync(join(folder, TRACES_FOLDER))) command += ` --aivp-traces ${join(folder, TRACES_FOLDER)}`;
+  if (existsSync(join(folder, "signoffs.json"))) {
+    command += ` --signoff-history ${join(folder, "signoff-history.json")} --signoff-head-max-age ${SAVED_HEAD_MAX_AGE}`;
+  }
+  return command;
+}
+
 function printVerifyCommands(jobId) {
   const folder = join("records", jobId);
   console.log(`verify with verdifax-verify ${MIN_VERIFIER} or later:`);
-  const traces = existsSync(join(folder, TRACES_FOLDER)) ? ` --aivp-traces ${join(folder, TRACES_FOLDER)}` : "";
-  console.log(`  verdifax-verify --job ${join(folder, "steps")}${traces}`);
+  console.log(`  ${jobCommand(folder)}`);
+  console.log(`  ${existsSync(join(folder, "signoffs.json")) ? JOB_HISTORY_REASON : JOB_SIGNOFF_PENDING_REASON}`);
   if (existsSync(join(folder, "signoffs.json"))) {
     console.log(`  verdifax-verify --account-policy ${join(REPO, "policy", POLICY_FILE)} --signoff ${join(folder, "signoffs.json")} --signoff-history ${join(folder, "signoff-history.json")} --signoff-head-max-age ${SAVED_HEAD_MAX_AGE} --approver-key approver.txt ${join(folder, "steps", "verdict.json")}`);
   } else {
@@ -1250,7 +1268,7 @@ export {
   canonical, DELETED_STEP_SUFFIX, deletedSteps, draftClassification, FEED_AGE_REASON, HISTORY_AGE_REASON, loadRules, MIN_VERIFIER, printVerifyCommands,
   MODEL_RETRY_TRIES, readInput, RULE_SET, SAVED_HEAD_MAX_AGE, sha256Hex, STOP_KINDS, STOP_RECEIPT_FIELDS, stopReceipt, stopReceiptHash, stoppedRun, writeDeletedSteps,
   approverFiles, approverNameError, clientFor, DATA_QUALITY_CHECKS, DATA_QUALITY_SOURCE, dataQuality, POLICY_FILE, REPO, replaceWithTombstone, RULE_SET_SHA256,
-  settingError, usageSubstance, withAgentSigningKey, publishable, SIGNOFF_PENDING_REASON, recordedUsage, withSigningKey, keyFor, registryRecordHash, REGISTRY_RECORD_HASH, isLocalServer,
+  settingError, usageSubstance, withAgentSigningKey, publishable, SIGNOFF_PENDING_REASON, JOB_SIGNOFF_PENDING_REASON, JOB_HISTORY_REASON, recordedUsage, withSigningKey, keyFor, registryRecordHash, REGISTRY_RECORD_HASH, isLocalServer,
   CLIENT_NAME, CLIENT_VERSION, clientVersionError, DATA_USE_CATEGORY, DATA_USE_PURPOSE, dataUse, dataUseError, GRANTABLE_TOOLS, toolsError,
 };
 

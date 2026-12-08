@@ -386,3 +386,36 @@ test("the account-policy check passes the sign-offs once given", (t) => {
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+// E-cli-job-15: from verdifax-verify v0.46.0 on, a job
+// whose verdict needs a sign-off reads SIGN-OFF NOT SHOWN, exit 4, unless
+// --job is given the account's sign-off history. The reasons come from
+// demo-parity.json, so the test runs on a program without them.
+test("E-cli-job-15: the job check is given the sign-off history", async (t) => {
+  const c = COMMANDS.verify_commands;
+  const pending = PARITY.constants.job_signoff_pending_reason;
+  const history = PARITY.constants.job_history_reason;
+  const want = (lines) => lines.map((l) => l.replace("JOB_SIGNOFF_PENDING_REASON", pending).replace("JOB_HISTORY_REASON", history));
+  const folder = mkdtempSync(join(tmpdir(), "claims-review-"));
+  const here = process.cwd();
+  const printed = () => {
+    const lines = [];
+    t.mock.method(console, "log", (line) => lines.push(line));
+    printVerifyCommands(c.job_id);
+    t.mock.restoreAll();
+    return lines.filter((l) => l.startsWith("  verdifax-verify --job ") || l === `  ${pending}` || l === `  ${history}`);
+  };
+  try {
+    process.chdir(folder);
+    mkdirSync(join("records", c.job_id, "steps"), { recursive: true });
+    assert.deepEqual(printed(), want(c.job_without_signoffs));
+    writeFileSync(join("records", c.job_id, "signoffs.json"), "[]");
+    assert.deepEqual(printed(), want(c.job_with_signoffs));
+  } finally {
+    process.chdir(here);
+    rmSync(folder, { recursive: true, force: true });
+  }
+  const mod = await import("../claims-review.mjs");
+  assert.equal(mod.JOB_SIGNOFF_PENDING_REASON, pending);
+  assert.equal(mod.JOB_HISTORY_REASON, history);
+});

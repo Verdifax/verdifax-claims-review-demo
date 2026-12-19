@@ -1,6 +1,6 @@
 module github.com/Verdifax/verdifax-claims-review-demo/go
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/Verdifax/verdifax-sdk-go v1.21.0

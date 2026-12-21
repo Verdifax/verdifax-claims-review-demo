@@ -172,15 +172,31 @@ def canonical(value: Any) -> str:
 PROGRAM_ID = sha256_hex(b"verdifax-claims-review-demo/program/v1")
 REGISTRY_RECORD_HASH = sha256_hex(b"verdifax-claims-review-demo/registry/v1")
 REGISTRY_RECORD_ENV = "CLAIMS_REVIEW_REGISTRY_RECORD_HASH"
+# The program record the account's owner registers at setup when the
+# account's program check is required, as production's is: a run is refused
+# unless it names a program its owner registered. Its hardware class is
+# SEV_SNP_VM, the class of Verdifax's production machines, unless
+# CLAIMS_REVIEW_HARDWARE_CLASS names NONE_DEVELOPMENT for a server with none.
+PROGRAM_VERSION = "v1"
+PROGRAM_HASH = sha256_hex(b"verdifax-claims-review-demo/program-content/v1")
+HARDWARE_CLASS_ENV = "CLAIMS_REVIEW_HARDWARE_CLASS"
+
+
+def demo_program() -> dict[str, Any]:
+    hardware_class = os.environ.get(HARDWARE_CLASS_ENV) or "SEV_SNP_VM"
+    if hardware_class not in ("SEV_SNP_VM", "NONE_DEVELOPMENT"):
+        fail("CLAIMS_REVIEW_HARDWARE_CLASS must be SEV_SNP_VM or NONE_DEVELOPMENT")
+    return dict(program_id=PROGRAM_ID, program_version=PROGRAM_VERSION, program_hash=PROGRAM_HASH,
+                hardware_class=hardware_class, routes=[ROUTE_INTAKE, ROUTE_CLAIMS, ROUTE_RULE, ROUTE_VERDICT])
 
 
 def registry_record_hash(given: Optional[str]) -> str:
     """The program registry record every step claims. A server that enforces
     a program registry, as Verdifax's hardware-attested endpoint does, admits
     a step only when it claims the record its operator registered for this
-    program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record. Unset, the
-    program claims its fixed value, which a server with no enforced registry
-    seals as declared."""
+    program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record, or else
+    the record the owner registered at setup. Unset, the program claims its
+    fixed value, which a server with no enforced registry seals as declared."""
     if not given:
         return REGISTRY_RECORD_HASH
     if not re.fullmatch(r"[0-9a-f]{64}", given):
@@ -364,6 +380,9 @@ def cmd_setup(_: argparse.Namespace) -> None:
     owner_signer = verdifax.generate_request_key()
     owner = verdifax.VerdifaxClient(base_url=base_url(), api_key=owner_secret, signing_key=owner_signer.private_key)
     owner.register_account_request_key()
+    program_record = None
+    if (owner.get_account().get("program_check") or {}).get("value") == "required":
+        program_record = owner.register_account_program(**demo_program())["record"]["record_hash"]
     member = owner.create_account_key("claims-review-agent")
     member_signer = verdifax.generate_request_key()
     agent = verdifax.VerdifaxClient(base_url=base_url(), api_key=member["secret"], signing_key=member_signer.private_key)
@@ -383,6 +402,7 @@ def cmd_setup(_: argparse.Namespace) -> None:
         "agent": {"id": member["id"], "secret": member["secret"], "signing_key": member_signer.private_key.hex()},
         "feed": {"id": feed["id"], "secret": feed["secret"]},
         "policy_document_hash": uploaded["document_hash"],
+        "program_record_hash": program_record,
     }, indent=2) + "\n")
     print("setup done: agent key %s, feed key %s, policy %s" % (member["id"], feed["id"], uploaded["document_hash"]))
 
@@ -494,8 +514,8 @@ def cmd_review(args: argparse.Namespace) -> None:
     for problem in (data_use_error(args.data_use_category), client_version_error(args.agent_version)):
         if problem:
             fail(problem)
-    registry_record = registry_record_hash(os.environ.get(REGISTRY_RECORD_ENV))
     keys = load_keys()
+    registry_record = registry_record_hash(os.environ.get(REGISTRY_RECORD_ENV) or keys.get("program_record_hash"))
     agent = client_for(keys["agent"])
     rules, rule_set_hash = load_rules()
     prompt = load_prompt()

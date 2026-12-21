@@ -157,13 +157,25 @@ function canonical(value) {
 // Fixed identifiers, derived from fixed text so every language seals the same.
 const PROGRAM_ID = sha256Hex("verdifax-claims-review-demo/program/v1");
 const REGISTRY_RECORD_HASH = sha256Hex("verdifax-claims-review-demo/registry/v1");
+// The program record the account's owner registers at setup when the
+// account's program check is required, as production's is: a run is refused
+// unless it names a program its owner registered. Its hardware class is
+// SEV_SNP_VM, the class of Verdifax's production machines, unless
+// CLAIMS_REVIEW_HARDWARE_CLASS names NONE_DEVELOPMENT for a server with none.
+const PROGRAM_VERSION = "v1";
+const PROGRAM_HASH = sha256Hex("verdifax-claims-review-demo/program-content/v1");
+function demoProgram() {
+  const hardwareClass = process.env.CLAIMS_REVIEW_HARDWARE_CLASS || "SEV_SNP_VM";
+  if (!["SEV_SNP_VM", "NONE_DEVELOPMENT"].includes(hardwareClass)) fail("CLAIMS_REVIEW_HARDWARE_CLASS must be SEV_SNP_VM or NONE_DEVELOPMENT");
+  return { programId: PROGRAM_ID, programVersion: PROGRAM_VERSION, programHash: PROGRAM_HASH, hardwareClass, routes: [ROUTE_INTAKE, ROUTE_CLAIMS, ROUTE_RULE, ROUTE_VERDICT] };
+}
 
 // The program registry record every step claims. A server that enforces a
 // program registry, as Verdifax's hardware-attested endpoint does, admits a
 // step only when it claims the record its operator registered for this
-// program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record. Unset, the
-// program claims its fixed value, which a server with no enforced registry
-// seals as declared.
+// program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record, or else the
+// record the owner registered at setup. Unset, the program claims its fixed
+// value, which a server with no enforced registry seals as declared.
 function registryRecordHash(given) {
   if (!given) return REGISTRY_RECORD_HASH;
   if (!/^[0-9a-f]{64}$/.test(given)) fail("CLAIMS_REVIEW_REGISTRY_RECORD_HASH must be 64 lowercase hex characters");
@@ -327,6 +339,10 @@ async function cmdSetup() {
   const ownerSigner = generateRequestKeyPair();
   const owner = new VerdifaxClient({ baseURL: baseURL(), apiKey: ownerSecret, signingKey: ownerSigner.privateKey });
   await owner.registerAccountRequestKey();
+  let programRecord = null;
+  if ((await owner.getAccount()).program_check?.value === "required") {
+    programRecord = (await owner.registerAccountProgram(demoProgram())).record.record_hash;
+  }
   const member = await owner.createAccountKey("claims-review-agent");
   const memberSigner = generateRequestKeyPair();
   const agent = new VerdifaxClient({ baseURL: baseURL(), apiKey: member.secret, signingKey: memberSigner.privateKey });
@@ -349,6 +365,7 @@ async function cmdSetup() {
         agent: { id: member.id, secret: member.secret, signing_key: memberSigner.privateKey.toString("hex") },
         feed: { id: feed.id, secret: feed.secret },
         policy_document_hash: uploaded.document_hash,
+        program_record_hash: programRecord,
       },
       null,
       2,
@@ -462,8 +479,8 @@ function utcStamp() {
 
 async function cmdReview(draftPath, model, answersPath, withoutActor, agentVersion, dataUseCategory) {
   for (const problem of [dataUseError(dataUseCategory), clientVersionError(agentVersion)]) if (problem) fail(problem);
-  const registryRecord = registryRecordHash(process.env.CLAIMS_REVIEW_REGISTRY_RECORD_HASH);
   const keys = loadKeys();
+  const registryRecord = registryRecordHash(process.env.CLAIMS_REVIEW_REGISTRY_RECORD_HASH || keys.program_record_hash);
   const agent = clientFor(keys.agent);
   const { rules, ruleSetHash } = loadRules();
   const prompt = loadPrompt();

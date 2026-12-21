@@ -51,6 +51,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -182,6 +183,10 @@ var (
 	repo               = repoDir()
 	programID          = sha256Hex([]byte("verdifax-claims-review-demo/program/v1"))
 	registryRecordHash = sha256Hex([]byte("verdifax-claims-review-demo/registry/v1"))
+	// programHash is the content hash of the program record the account's
+	// owner registers at setup when the account's program check is required,
+	// as production's is (demoProgram).
+	programHash        = sha256Hex([]byte("verdifax-claims-review-demo/program-content/v1"))
 	classificationLine = regexp.MustCompile(`^<!--\s*classification:\s*([A-Z_]+)\s*-->$`)
 	hex64              = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
@@ -342,6 +347,9 @@ type keyFile struct {
 		SigningKey string `json:"signing_key"`
 	} `json:"holder,omitempty"`
 	PolicyDocumentHash string `json:"policy_document_hash"`
+	// ProgramRecordHash is the program record the owner registered at
+	// setup, or empty when the account's program check was not required.
+	ProgramRecordHash string `json:"program_record_hash"`
 }
 
 func loadKeys() keyFile {
@@ -542,6 +550,14 @@ func cmdSetup(ctx context.Context) {
 	must(ownerErr)
 	_, registerErr := owner.RegisterAccountRequestKey(ctx)
 	must(registerErr)
+	var programRecord any
+	account, accountErr := owner.GetAccount(ctx)
+	must(accountErr)
+	if account.ProgramCheck != nil && account.ProgramCheck.Value == verdifax.ProgramCheckRequired {
+		registered, programErr := owner.RegisterAccountProgram(ctx, demoProgram(), nil)
+		must(programErr)
+		programRecord = registered.Record.RecordHash
+	}
 	member, memberErr := owner.CreateAccountKey(ctx, &verdifax.CreateAccountKeyRequest{Name: "claims-review-agent"})
 	must(memberErr)
 	_, memberSigner, memberGenErr := verdifax.GenerateRequestKey()
@@ -571,6 +587,7 @@ func cmdSetup(ctx context.Context) {
 		"agent":                map[string]any{"id": member.ID, "secret": member.Secret, "signing_key": hex.EncodeToString(memberSigner)},
 		"feed":                 map[string]any{"id": feed.ID, "secret": feed.Secret},
 		"policy_document_hash": uploaded.DocumentHash,
+		"program_record_hash":  programRecord,
 	}
 	data, encodeErr := json.MarshalIndent(keys, "", "  ")
 	must(encodeErr)
@@ -791,12 +808,27 @@ func attestedContext(agentVersion string, fields map[string]any) map[string]any 
 	return out
 }
 
+// demoProgram is the program record the owner registers at setup when the
+// account's program check is required: a run is refused unless it names a
+// program its owner registered. Its hardware class is SEV_SNP_VM, the class
+// of Verdifax's production machines, unless CLAIMS_REVIEW_HARDWARE_CLASS
+// names NONE_DEVELOPMENT for a server with none.
+func demoProgram() verdifax.ProgramRecordInput {
+	class := cmp.Or(os.Getenv("CLAIMS_REVIEW_HARDWARE_CLASS"), verdifax.HardwareClassSevSnp)
+	if class != verdifax.HardwareClassSevSnp && class != verdifax.HardwareClassNoneDevelopment {
+		fail("CLAIMS_REVIEW_HARDWARE_CLASS must be SEV_SNP_VM or NONE_DEVELOPMENT")
+	}
+	return verdifax.ProgramRecordInput{ProgramID: programID, ProgramVersion: "v1", ProgramHash: programHash, HardwareClass: class,
+		Routes: []string{routeIntake, routeClaims, routeRule, routeVerdict}}
+}
+
 // registryRecord is the program registry record every step claims. A server
 // that enforces a program registry, as Verdifax's hardware-attested endpoint
 // does, admits a step only when it claims the record its operator registered
-// for this program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record.
-// Unset, the program claims its fixed value, which a server with no enforced
-// registry seals as declared. It returns the error to report, or "".
+// for this program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record, or
+// else the record the owner registered at setup. Unset, the program claims
+// its fixed value, which a server with no enforced registry seals as
+// declared. It returns the error to report, or "".
 func registryRecord(given string) (string, string) {
 	if given == "" {
 		return registryRecordHash, ""
@@ -813,11 +845,11 @@ func cmdReview(ctx context.Context, draftPath, model, answersPath, agentVersion,
 			fail(problem)
 		}
 	}
-	registryRecordClaimed, registryErr := registryRecord(os.Getenv("CLAIMS_REVIEW_REGISTRY_RECORD_HASH"))
+	keys := loadKeys()
+	registryRecordClaimed, registryErr := registryRecord(cmp.Or(os.Getenv("CLAIMS_REVIEW_REGISTRY_RECORD_HASH"), keys.ProgramRecordHash))
 	if registryErr != "" {
 		fail(registryErr)
 	}
-	keys := loadKeys()
 	agent := clientFor(keys.Agent.Secret, keys.Agent.SigningKey)
 	rules, ruleSetHash := loadRules()
 	prompt := loadPrompt()

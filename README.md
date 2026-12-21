@@ -28,7 +28,7 @@ Every record and its place in the job is anchored on the public log, and `verdif
 
 You need a Verdifax account's owner key (ask for the free pilot account at [verdifax.com](https://verdifax.com)) and your own Anthropic API key. The model defaults to `claude-fable-5-1`; `--model` takes another id, and each step seals the model that actually answered. Model use is yours and is printed after each review at the published prices in [rules/model-prices-v1.json](rules/model-prices-v1.json).
 
-Pick a language and work in an empty folder; the program writes its keys and records there. Each language installs the exact versions this repository pins. Every program reads the owner key from `VERDIFAX_OWNER_KEY` at setup and the model key from `ANTHROPIC_API_KEY` at review; the R program also needs the `sodium` package, which signs its requests. Against a server that enforces a program registry, as Verdifax's hardware-attested endpoint does, set `CLAIMS_REVIEW_REGISTRY_RECORD_HASH` to the record that server's operator registered for the program; unset, each step claims the program's fixed value.
+Pick a language and work in an empty folder; the program writes its keys and records there. Each language installs the exact versions this repository pins. Every program reads the owner key from `VERDIFAX_OWNER_KEY` at setup and the model key from `ANTHROPIC_API_KEY` at review; the R program also needs the `sodium` package, which signs its requests. On an account whose program check is required, which `GET /account` reports as `program_check`, setup has the owner approve the program: it registers the program's record (its four routes, hardware class `SEV_SNP_VM`, or `NONE_DEVELOPMENT` when `CLAIMS_REVIEW_HARDWARE_CLASS` says so for a server with no hardware), and every step names that record. `CLAIMS_REVIEW_REGISTRY_RECORD_HASH`, when set, names another record instead; on an account with no program check and the variable unset, each step claims the program's fixed value.
 
 ```bash
 # Python
@@ -55,7 +55,7 @@ CLAIMS_REVIEW_REPO=/path/to/verdifax-claims-review-demo /path/to/verdifax-claims
 
 ```bash
 # R 4.3 or later
-Rscript -e 'install.packages(c("remotes", "sodium")); remotes::install_github("Verdifax/verdifax-sdk-r@v1.21.0")'
+Rscript -e 'install.packages(c("remotes", "sodium")); remotes::install_github("Verdifax/verdifax-sdk-r@v1.22.0")'
 Rscript /path/to/verdifax-claims-review-demo/r/claims-review.R setup
 Rscript /path/to/verdifax-claims-review-demo/r/claims-review.R review draft.md
 ```

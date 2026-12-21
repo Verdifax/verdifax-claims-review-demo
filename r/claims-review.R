@@ -160,13 +160,28 @@ as_list <- function(x) lapply(x, identity)  # a character vector that stays a JS
 
 PROGRAM_ID <- sha256_hex("verdifax-claims-review-demo/program/v1")
 REGISTRY_RECORD_HASH <- sha256_hex("verdifax-claims-review-demo/registry/v1")
+# The program record the account's owner registers at setup when the
+# account's program check is required, as production's is: a run is refused
+# unless it names a program its owner registered. Its hardware class is
+# SEV_SNP_VM, the class of Verdifax's production machines, unless
+# CLAIMS_REVIEW_HARDWARE_CLASS names NONE_DEVELOPMENT for a server with none.
+PROGRAM_VERSION <- "v1"
+PROGRAM_HASH <- sha256_hex("verdifax-claims-review-demo/program-content/v1")
+register_demo_program <- function(owner) {
+  hardware_class <- Sys.getenv("CLAIMS_REVIEW_HARDWARE_CLASS", "SEV_SNP_VM")
+  if (identical(hardware_class, "")) hardware_class <- "SEV_SNP_VM"
+  if (!hardware_class %in% c("SEV_SNP_VM", "NONE_DEVELOPMENT")) fail("CLAIMS_REVIEW_HARDWARE_CLASS must be SEV_SNP_VM or NONE_DEVELOPMENT")
+  verdifax_register_account_program(owner, PROGRAM_ID, PROGRAM_VERSION, PROGRAM_HASH, hardware_class,
+                                    c(ROUTE_INTAKE, ROUTE_CLAIMS, ROUTE_RULE, ROUTE_VERDICT))$record$record_hash
+}
 
 # The program registry record every step claims. A server that enforces a
 # program registry, as Verdifax's hardware-attested endpoint does, admits a
 # step only when it claims the record its operator registered for this
-# program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record. Unset, the
-# program claims its fixed value, which a server with no enforced registry
-# seals as declared. It returns the error to report in $error, or the hash.
+# program: CLAIMS_REVIEW_REGISTRY_RECORD_HASH names that record, or else the
+# record the owner registered at setup. Unset, the program claims its fixed
+# value, which a server with no enforced registry seals as declared. It
+# returns the error to report in $error, or the hash.
 registry_record_hash <- function(given) {
   if (is.null(given) || identical(given, "")) return(list(hash = REGISTRY_RECORD_HASH, error = NULL))
   if (!grepl("^[0-9a-f]{64}$", given)) return(list(hash = NULL, error = "CLAIMS_REVIEW_REGISTRY_RECORD_HASH must be 64 lowercase hex characters"))
@@ -347,6 +362,8 @@ cmd_setup <- function() {
   owner_signer <- verdifax_generate_request_key()
   owner <- verdifax_client(base_url = base_url(), api_key = owner_secret, signing_key = owner_signer$private_key)
   verdifax_register_account_request_key(owner)
+  program_record <- NULL
+  if (identical(verdifax_get_account(owner)$program_check$value, "required")) program_record <- register_demo_program(owner)
   member <- verdifax_create_account_key(owner, "claims-review-agent")
   member_signer <- verdifax_generate_request_key()
   agent <- verdifax_client(base_url = base_url(), api_key = member$secret, signing_key = member_signer$private_key)
@@ -367,6 +384,7 @@ cmd_setup <- function() {
     feed = list(id = feed$id, secret = feed$secret),
     policy_document_hash = uploaded$document_hash
   )
+  keys$program_record_hash <- program_record
   write_private("demo-keys.json", paste0(as.character(jsonlite::toJSON(keys, auto_unbox = TRUE, pretty = TRUE)), "\n"))
   cat(sprintf("setup done: agent key %s, feed key %s, policy %s\n", member$id, feed$id, uploaded$document_hash))
 }
@@ -524,10 +542,12 @@ attested <- function(agent_version, ...) {
 cmd_review <- function(draft_path, model, answers_path, without_actor = FALSE, agent_version = CLIENT_VERSION,
                        data_use_category = DATA_USE_CATEGORY) {
   for (problem in c(data_use_error(data_use_category), client_version_error(agent_version))) fail(problem)
-  claimed <- registry_record_hash(Sys.getenv("CLAIMS_REVIEW_REGISTRY_RECORD_HASH", ""))
+  keys <- load_keys()
+  given <- Sys.getenv("CLAIMS_REVIEW_REGISTRY_RECORD_HASH", "")
+  if (identical(given, "") && !is.null(keys$program_record_hash)) given <- keys$program_record_hash
+  claimed <- registry_record_hash(given)
   if (!is.null(claimed$error)) fail(claimed$error)
   registry_record <- claimed$hash
-  keys <- load_keys()
   agent <- client_for(keys$agent)
   loaded <- load_rules()
   rules <- loaded$rules

@@ -3,7 +3,7 @@ module github.com/Verdifax/verdifax-claims-review-demo/go
 go 1.27.5
 
 require (
-	github.com/Verdifax/verdifax-sdk-go v1.21.0
+	github.com/Verdifax/verdifax-sdk-go v1.22.0
 	github.com/anthropics/anthropic-sdk-go/v2 v2.10.0
 )
 

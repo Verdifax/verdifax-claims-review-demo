@@ -581,9 +581,10 @@ cmd_review <- function(draft_path, model, answers_path, without_actor = FALSE, a
                       policy_context = policy_context("intake", level, quality(), use)),
     httr2_http = function(e) e)
   if (inherits(intake, "error")) {
-    # The account policy refused the draft at intake (for example a
-    # confidential draft), so it never reached a model. The refusal is
-    # sealed as a receipt; nothing else runs for this draft.
+    # The account policy, an account stop or the program check refused the
+    # draft at intake (for example a confidential draft), so it never
+    # reached a model. The refusal is sealed as a receipt; nothing else runs
+    # for this draft.
     stop_job(agent, job_id, "intake", empty_object(), list(intake = intake_payload), list(), draft_path, draft_hash, intake,
              model, list(input = 0L, output = 0L), character(0), list())
     return(invisible(NULL))
@@ -732,7 +733,7 @@ cmd_review <- function(draft_path, model, answers_path, without_actor = FALSE, a
 # of stop, with a receipt of that kind (R152). Any other error is not a stop:
 # the program reports it as the server gave it and seals nothing for it.
 STOP_KINDS <- list(
-  pepg_deny = "the account policy or the content screen",
+  pepg_deny = "the account policy, an account stop, the account's program check or the content screen",
   aivp_t4_halt = "the server's review of the model's answer",
   ccv_halt = "the per-run budget",
   macc_halt = "the cumulative budget",

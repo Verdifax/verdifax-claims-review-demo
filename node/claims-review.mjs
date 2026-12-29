@@ -524,9 +524,10 @@ async function cmdReview(draftPath, model, answersPath, withoutActor, agentVersi
     });
   } catch (err) {
     if (!(err instanceof APIError)) throw err;
-    // The account policy refused the draft at intake (for example a
-    // confidential draft), so it never reached a model. The refusal is
-    // sealed as a receipt; nothing else runs for this draft.
+    // The account policy, an account stop or the program check refused the
+    // draft at intake (for example a confidential draft), so it never
+    // reached a model. The refusal is sealed as a receipt; nothing else runs
+    // for this draft.
     await stop(agent, jobId, "intake", {}, { intake: intakePayload }, {}, draftPath, draftHash, err, model, { input: 0, output: 0 }, new Set(), {});
     return;
   }
@@ -685,7 +686,7 @@ async function cmdReview(draftPath, model, answersPath, withoutActor, agentVersi
 // of stop, with a receipt of that kind (R152). Any other error is not a stop:
 // the program reports it as the server gave it and seals nothing for it.
 const STOP_KINDS = {
-  pepg_deny: "the account policy or the content screen",
+  pepg_deny: "the account policy, an account stop, the account's program check or the content screen",
   aivp_t4_halt: "the server's review of the model's answer",
   ccv_halt: "the per-run budget",
   macc_halt: "the cumulative budget",

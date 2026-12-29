@@ -556,9 +556,10 @@ def cmd_review(args: argparse.Namespace) -> None:
                           registry_record_hash=registry_record, attested_context=agent_named,
                           policy_context=context("intake"))
     except APIError as exc:
-        # The account policy refused the draft at intake (for example a
-        # confidential draft), so it never reached a model. The refusal is
-        # sealed as a receipt; nothing else runs for this draft.
+        # The account policy, an account stop or the program check refused the
+        # draft at intake (for example a confidential draft), so it never
+        # reached a model. The refusal is sealed as a receipt; nothing else runs
+        # for this draft.
         stop(agent, job_id, "intake", {}, {"intake": intake_payload}, {}, str(draft_path), draft_hash, exc, args.model,
              {"input": 0, "output": 0}, set(), {})
         return
@@ -704,7 +705,7 @@ def cmd_review(args: argparse.Namespace) -> None:
 # of stop, with a receipt of that kind (R152). Any other error is not a stop:
 # the program reports it as the server gave it and seals nothing for it.
 STOP_KINDS = {
-    "pepg_deny": "the account policy or the content screen",
+    "pepg_deny": "the account policy, an account stop, the account's program check or the content screen",
     "aivp_t4_halt": "the server's review of the model's answer",
     "ccv_halt": "the per-run budget",
     "macc_halt": "the cumulative budget",

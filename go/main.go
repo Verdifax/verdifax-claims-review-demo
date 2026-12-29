@@ -884,9 +884,10 @@ func cmdReview(ctx context.Context, draftPath, model, answersPath, agentVersion,
 		PolicyContext: policyContext("intake", level, quality(), dataUse(dataCategory))}, verdifax.WithAfter())
 	var apiErr *verdifax.APIError
 	if errors.As(intakeErr, &apiErr) {
-		// The account policy refused the draft at intake (for example a
-		// confidential draft), so it never reached a model. The refusal is
-		// sealed as a receipt; nothing else runs for this draft.
+		// The account policy, an account stop or the program check refused the
+		// draft at intake (for example a confidential draft), so it never
+		// reached a model. The refusal is sealed as a receipt; nothing else runs
+		// for this draft.
 		stop(ctx, agent, jobID, "intake", map[string]int64{}, map[string]any{"intake": intakePayload}, map[string]string{}, draftPath, draftHash,
 			apiErr, model, 0, 0, map[string]bool{}, map[string]string{})
 		return
@@ -1064,7 +1065,7 @@ func cmdReview(ctx context.Context, draftPath, model, answersPath, agentVersion,
 // of stop, with a receipt of that kind (R152). Any other error is not a stop:
 // the program reports it as the server gave it and seals nothing for it.
 var stopKinds = map[string]string{
-	"pepg_deny":       "the account policy or the content screen",
+	"pepg_deny":       "the account policy, an account stop, the account's program check or the content screen",
 	"aivp_t4_halt":    "the server's review of the model's answer",
 	"ccv_halt":        "the per-run budget",
 	"macc_halt":       "the cumulative budget",

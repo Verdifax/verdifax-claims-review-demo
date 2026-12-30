@@ -66,7 +66,9 @@ const ROUTE_RULE = "claims-review/v1/rule-check";
 const ROUTE_VERDICT = "claims-review/v1/verdict";
 const OBJECT_PREFIX = "claims-review/v1/";
 const LEVELS = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "TOP_SECRET", "TS_SCI"];
-const MIN_VERIFIER = "v0.39.0";
+// The line above the verify commands. It names no release: a record sealed
+// today needs the latest one.
+const VERIFY_HEADING = "verify with the latest release of verdifax-verify:";
 // Anthropic's SDKs retry a dropped connection, 408, 409, 429 and any 5xx, but
 // only twice by default, waiting half a second then one second. That is too
 // short: on November 13, 2026 a 503 from the model API outlasted it and ended
@@ -1162,7 +1164,7 @@ function jobCommand(folder) {
 
 function printVerifyCommands(jobId) {
   const folder = join("records", jobId);
-  console.log(`verify with verdifax-verify ${MIN_VERIFIER} or later:`);
+  console.log(VERIFY_HEADING);
   console.log(`  ${jobCommand(folder)}`);
   console.log(`  ${existsSync(join(folder, "signoffs.json")) ? JOB_HISTORY_REASON : JOB_SIGNOFF_PENDING_REASON}`);
   if (existsSync(join(folder, "signoffs.json"))) {
@@ -1283,7 +1285,7 @@ async function main() {
 }
 
 export {
-  canonical, DELETED_STEP_SUFFIX, deletedSteps, draftClassification, FEED_AGE_REASON, HISTORY_AGE_REASON, loadRules, MIN_VERIFIER, printVerifyCommands,
+  canonical, DELETED_STEP_SUFFIX, deletedSteps, draftClassification, FEED_AGE_REASON, HISTORY_AGE_REASON, loadRules, printVerifyCommands, VERIFY_HEADING,
   MODEL_RETRY_TRIES, readInput, RULE_SET, SAVED_HEAD_MAX_AGE, sha256Hex, STOP_KINDS, STOP_RECEIPT_FIELDS, stopReceipt, stopReceiptHash, stoppedRun, writeDeletedSteps,
   approverFiles, approverNameError, clientFor, DATA_QUALITY_CHECKS, DATA_QUALITY_SOURCE, dataQuality, POLICY_FILE, REPO, replaceWithTombstone, RULE_SET_SHA256,
   settingError, usageSubstance, withAgentSigningKey, publishable, SIGNOFF_PENDING_REASON, JOB_SIGNOFF_PENDING_REASON, JOB_HISTORY_REASON, recordedUsage, withSigningKey, keyFor, registryRecordHash, REGISTRY_RECORD_HASH, isLocalServer,

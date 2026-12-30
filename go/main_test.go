@@ -433,8 +433,8 @@ func TestEveryPrintedRecheckOfASavedHistoryOrFeedStatesItsHeadAgeLimit(t *testin
 	_, _ = out.ReadFrom(reader)
 	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 	constants := parityConstants(t)
-	if constants["min_verifier"] != minVerifier || lines[0] != fmt.Sprintf("verify with verdifax-verify %s or later:", minVerifier) {
-		t.Fatalf("first line %q, min_verifier %v", lines[0], constants["min_verifier"])
+	if constants["verify_heading"] != verifyHeading || lines[0] != verifyHeading {
+		t.Fatalf("first line %q, verify_heading %v", lines[0], constants["verify_heading"])
 	}
 	if constants["saved_head_max_age"] != savedHeadMaxAge || constants["history_age_reason"] != historyAgeReason || constants["feed_age_reason"] != feedAgeReason {
 		t.Fatal("the head age limit or its reasons differ from demo-parity.json")

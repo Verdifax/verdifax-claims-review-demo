@@ -235,7 +235,7 @@
     "route_rule": "claims-review/v1/rule-check",
     "route_verdict": "claims-review/v1/verdict",
     "object_prefix": "claims-review/v1/",
-    "min_verifier": "v0.39.0",
+    "verify_heading": "verify with the latest release of verdifax-verify:",
     "model_retry_tries": "21",
     "program_id_source": "verdifax-claims-review-demo/program/v1",
     "registry_record_hash_source": "verdifax-claims-review-demo/registry/v1",

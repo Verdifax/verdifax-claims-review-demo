@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  canonical, DELETED_STEP_SUFFIX, deletedSteps, draftClassification, FEED_AGE_REASON, HISTORY_AGE_REASON, loadRules, MIN_VERIFIER, printVerifyCommands,
+  canonical, DELETED_STEP_SUFFIX, deletedSteps, draftClassification, FEED_AGE_REASON, HISTORY_AGE_REASON, loadRules, printVerifyCommands, VERIFY_HEADING,
   MODEL_RETRY_TRIES, readInput, RULE_SET, SAVED_HEAD_MAX_AGE, STOP_KINDS, STOP_RECEIPT_FIELDS, stopReceipt, stopReceiptHash, stoppedRun, writeDeletedSteps,
   approverFiles, approverNameError, clientFor, DATA_QUALITY_CHECKS, DATA_QUALITY_SOURCE, dataQuality, POLICY_FILE, REPO, replaceWithTombstone, RULE_SET_SHA256,
   settingError, usageSubstance, withAgentSigningKey, publishable, SIGNOFF_PENDING_REASON, recordedUsage, withSigningKey, keyFor, registryRecordHash, REGISTRY_RECORD_HASH, isLocalServer, sha256Hex,
@@ -174,8 +174,8 @@ test("every printed re-check of a saved history or feed states its head age limi
     process.chdir(here);
     rmSync(folder, { recursive: true, force: true });
   }
-  assert.equal(MIN_VERIFIER, PARITY.constants.min_verifier);
-  assert.equal(printed[0], `verify with verdifax-verify ${MIN_VERIFIER} or later:`);
+  assert.equal(VERIFY_HEADING, PARITY.constants.verify_heading);
+  assert.equal(printed[0], VERIFY_HEADING);
   const history = printed.findIndex((l) => l.includes("--signoff-history"));
   const feed = printed.findIndex((l) => l.includes("--signals"));
   assert.equal(printed[history], `  verdifax-verify --signoff-history ${join("records", "job-1", "signoff-history.json")} --signoff-head-max-age ${SAVED_HEAD_MAX_AGE}`);

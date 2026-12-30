@@ -86,7 +86,9 @@ const (
 	routeRule      = "claims-review/v1/rule-check"
 	routeVerdict   = "claims-review/v1/verdict"
 	objectPrefix   = "claims-review/v1/"
-	minVerifier    = "v0.39.0"
+	// verifyHeading is the line above the verify commands. It names no
+	// release: a record sealed today needs the latest one.
+	verifyHeading = "verify with the latest release of verdifax-verify:"
 	// Anthropic's SDKs retry a dropped connection, 408, 409, 429 and any
 	// 5xx, but only twice by default, waiting half a second then one
 	// second. That is too short: on November 13, 2026 a 503 from the
@@ -1558,7 +1560,7 @@ func jobCommand(folder string) string {
 
 func printVerifyCommands(jobID string) {
 	folder := filepath.Join("records", jobID)
-	fmt.Printf("verify with verdifax-verify %s or later:\n", minVerifier)
+	fmt.Println(verifyHeading)
 	fmt.Println("  " + jobCommand(folder))
 	if _, statErr := os.Stat(filepath.Join(folder, "signoffs.json")); statErr == nil {
 		fmt.Println("  " + jobHistoryReason)

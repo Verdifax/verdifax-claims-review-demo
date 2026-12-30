@@ -214,8 +214,8 @@ class HeadAgeLimits(unittest.TestCase):
                 os.chdir(here)
         lines = printed.getvalue().splitlines()
         constants = PARITY["constants"]
-        self.assertEqual(cr.MIN_VERIFIER, constants["min_verifier"])
-        self.assertEqual(lines[0], "verify with verdifax-verify %s or later:" % cr.MIN_VERIFIER)
+        self.assertEqual(cr.VERIFY_HEADING, constants["verify_heading"])
+        self.assertEqual(lines[0], cr.VERIFY_HEADING)
         history = next(i for i, line in enumerate(lines) if "--signoff-history" in line)
         feed = next(i for i, line in enumerate(lines) if "--signals" in line)
         self.assertEqual(lines[history], "  verdifax-verify --signoff-history %s --signoff-head-max-age %s"

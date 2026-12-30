@@ -133,7 +133,7 @@ setwd(old_wd)
 unlink(verify_dir, recursive = TRUE)
 history_at <- grep("--signoff-history", printed, fixed = TRUE)[1]
 feed_at <- grep("--signals", printed, fixed = TRUE)[1]
-check(identical(MIN_VERIFIER, constants$min_verifier) && identical(printed[1], sprintf("verify with verdifax-verify %s or later:", MIN_VERIFIER)) &&
+check(identical(VERIFY_HEADING, constants$verify_heading) && identical(printed[1], VERIFY_HEADING) &&
         identical(printed[history_at], sprintf("  verdifax-verify --signoff-history %s --signoff-head-max-age %s", file.path("records", "job-1", "signoff-history.json"), SAVED_HEAD_MAX_AGE)) &&
         identical(printed[history_at + 1], paste0("  ", HISTORY_AGE_REASON)) &&
         identical(printed[feed_at], sprintf("  verdifax-verify --signals signals.json --feed-head-max-age %s", SAVED_HEAD_MAX_AGE)) &&

@@ -77,7 +77,9 @@ ROUTE_VERDICT = "claims-review/v1/verdict"
 OBJECT_PREFIX = "claims-review/v1/"
 LEVELS = ("PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "TOP_SECRET", "TS_SCI")
 VERDICTS = ("pass", "fail", "unanswered")
-MIN_VERIFIER = "v0.39.0"
+# The line above the verify commands. It names no release: a record sealed
+# today needs the latest one.
+VERIFY_HEADING = "verify with the latest release of verdifax-verify:"
 # Anthropic's SDKs retry a dropped connection, 408, 409, 429 and any 5xx, but
 # only twice by default, waiting half a second then one second. That is too
 # short: on November 13, 2026 a 503 from the model API outlasted it and ended
@@ -1219,7 +1221,7 @@ def job_command(folder: Path) -> str:
 
 def print_verify_commands(job_id: str) -> None:
     folder = Path("records") / job_id
-    print("verify with verdifax-verify %s or later:" % MIN_VERIFIER)
+    print(VERIFY_HEADING)
     print("  " + job_command(folder))
     print("  " + (JOB_HISTORY_REASON if (folder / "signoffs.json").exists() else JOB_SIGNOFF_PENDING_REASON))
     if (folder / "signoffs.json").exists():

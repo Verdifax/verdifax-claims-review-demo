@@ -65,7 +65,9 @@ ROUTE_RULE <- "claims-review/v1/rule-check"
 ROUTE_VERDICT <- "claims-review/v1/verdict"
 OBJECT_PREFIX <- "claims-review/v1/"
 LEVELS <- c("PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "TOP_SECRET", "TS_SCI")
-MIN_VERIFIER <- "v0.39.0"
+# The line above the verify commands. It names no release: a record sealed
+# today needs the latest one.
+VERIFY_HEADING <- "verify with the latest release of verdifax-verify:"
 # A stopped step's records live in records/stopped-<run_id>/, and the
 # model's exact answers in answers/ beside each job's steps/.
 STOPPED_FOLDER_PREFIX <- "stopped-"
@@ -1043,7 +1045,7 @@ job_command <- function(folder) {
 
 print_verify_commands <- function(job_id) {
   folder <- file.path("records", job_id)
-  cat(sprintf("verify with verdifax-verify %s or later:\n", MIN_VERIFIER))
+  cat(paste0(VERIFY_HEADING, "\n"))
   cat(paste0("  ", job_command(folder), "\n"))
   cat(paste0("  ", if (file.exists(file.path(folder, "signoffs.json"))) JOB_HISTORY_REASON else JOB_SIGNOFF_PENDING_REASON, "\n"))
   if (file.exists(file.path(folder, "signoffs.json"))) {

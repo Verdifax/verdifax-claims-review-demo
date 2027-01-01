@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Verdifax/verdifax-sdk-go v1.24.0
-	github.com/anthropics/anthropic-sdk-go/v2 v2.10.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.24.0
 )
 
 require (
